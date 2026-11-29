@@ -251,7 +251,7 @@ The script uses CPU, performs no model downloads, and refuses to overwrite an ex
 
 | Member | Final implementation / evaluation / documentation contribution | Result (worked / partly / failed) | Evidence | Reflection / remaining work |
 | ------ | -------------------------------------------------------------- | --------------------------------- | -------- | --------------------------- |
-| Michael Tiburcio | Made the frontend easier to read. It now says who it is matching for (Ardook Data) and shows "Strong match", "Possible match" or "Not a match" with a short reason instead of raw scores. I also added the requirements and a simple "How to run" section to the README so anyone can install and run it | Worked: same results as before, just easier to read |  | Keep testing and finish our presentation |
+| Michael Tiburcio | Made the frontend easier to read. It now says who it is matching for (Ardook Data) and shows "Strong match", "Possible match" or "Not a match" with a short reason instead of raw scores. I also added the requirements and a simple "How to run" section to the README so anyone can install and run it | Worked: same results as before, just easier to read | 5a2c43788328e848f56650ae49bcc82402639e1c | Keep testing and finish our presentation |
 | Jason Wu | Audited the hidden-test labels and earlier comparisons, tuned the match classifier (v2) under a pre-written protocol, added a requirement filter, and switched the CLI and frontend to v2 | Worked: real-dev macro-F1 0.774 → 0.825, hidden 9 of 10 | [Protocol](results/ardook_match_v2_protocol.md), [report](results/ardook_match_v2/report.json), [tuning script](src/tune_match_classifier.py) | None |
 
 ### Final submission checklist
@@ -330,12 +330,6 @@ python -m src.predict_match --description "A U.S. nonprofit that runs coding cla
     --attributes '{"entity_type": "nonprofit", "region": "US"}' --grants Ardook_data.xlsx
 ```
 
-**Recommendation pipeline** (top 5 grants with eligibility checks and quotes from the source):
-
-```
-make recommend DESCRIPTION="Ardook is an early-stage, woman-led U.S. startup building AI, physical-AI and data products with a social-impact mission."
-```
-
 ### Run evaluation
 
 ```
@@ -354,27 +348,6 @@ make synthetic
 python -m src.evaluate_safety --dataset all --embedder keyword
 ```
 
-The expected results:
-
-| Command | Result |
-| ------- | ------ |
-| `pytest -q` | 58 passed |
-| `src.score_hidden_test` | Pipeline + rules F1 0.909, PyTorch MLP F1 0.571 |
-| `make synthetic` | semantic model 53.9% Precision@5, keyword baseline 36.9% |
-| `src.evaluate_safety` | all checks pass |
-| `src.predict_match` on the hidden grants | 9 of 10 right (only AWS Activate is missed), same as `results/ardook_match_v2/hidden_test_predictions.csv` |
-
-**Retraining** (not needed to use the app). This rebuilds the match classifier and writes a new report. The script stops if the output folder already exists, so use a new name:
-
-```
-python -m src.tune_match_classifier --output results/ardook_match_v2_rerun
-```
-
-### Common problems
-
-- **"can't connect to huggingface.co"** in the app: the BGE model isn't downloaded. Run the download command from Installation once while you're online.
-- **pandas fails to install or crashes:** check that `python --version` says 3.12.
-- **`ModuleNotFoundError: No module named 'src'`:** run commands from the `ArdookA2` folder, with `python -m src.<name>` and not `python src/<name>.py`.
 
 ### Repository structure
 
