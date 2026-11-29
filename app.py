@@ -1,8 +1,15 @@
+from pathlib import Path
+
 import pandas as pd
 import streamlit as st
 
-from src.app_predict import ModelUnavailable, load_model, predict, results_csv
+from src.app_predict import ModelUnavailable, load_model, predict, results_csv, verdict, why
 from src.grant_parser import grant_from_text, parse_grant_file
+
+SAMPLE = Path(__file__).parent / "Ardook_hidden_test_grants.xlsx"
+MIN_WORDS = 8
+MARKS = {"Strong match": "**Strong match**", "Possible match": "**Possible match**",
+         "Not a match": "Not a match"}
 
 st.set_page_config(page_title="Ardook", layout="centered")
 
@@ -12,11 +19,7 @@ def load_classifier():
     return load_model()
 
 
-def result_text(row) -> str:
-    if row.get("requirement_check") == "fail":
-        return "Not a match (requirement)"
-    return "Match" if row["match"] else "Not a match"
-
+st.markdown("Matching grants for **Ardook Data**, an early-stage, woman-led U.S. AI startup")
 
 mode = st.segmented_control("Input", ["Upload table", "Paste grant"], default="Upload table",
                             required=True, label_visibility="collapsed")
@@ -26,20 +29,31 @@ try:
     if mode == "Upload table":
         upload = st.file_uploader("Grant table", type=["csv", "tsv", "xlsx"],
                                   label_visibility="collapsed")
+        with st.container(horizontal=True, vertical_alignment="center"):
+            st.caption("One grant per row, with a name and an eligibility or description column.")
+            if SAMPLE.exists():
+                st.download_button("Sample file", SAMPLE.read_bytes(), file_name="sample_grants.xlsx",
+                                   type="tertiary", icon=":material/download:")
         if upload is not None:
             grants = parse_grant_file(upload.getvalue(), upload.name)
     else:
         text = st.text_area("Grant", height=160, label_visibility="collapsed",
-                            placeholder="Paste a grant description")
+                            placeholder="Paste a grant's description and who can apply")
+        st.button("Check grant", type="primary")
         if text.strip():
-            grants = grant_from_text(text)
+            if len(text.split()) < MIN_WORDS:
+                st.info("Add more detail, like who can apply, to get a reliable result.")
+            else:
+                grants = grant_from_text(text)
 except ValueError as exc:
     st.error(str(exc))
-except Exception as exc:  # unreadable or corrupt upload
-    st.error(f"Could not read this file: {exc}. Upload a .csv, .tsv or .xlsx grant table.")
+except Exception:
+    st.error("This file couldn't be read. Upload a .csv, .tsv or .xlsx file with a header row.")
 
 if grants is not None:
-    with st.spinner("Checking"):
+    first_run = not st.session_state.get("model_ready")
+    message = "Loading the matching model (a few seconds the first time)" if first_run else "Checking"
+    with st.spinner(message):
         try:
             model = load_classifier()
         except ModelUnavailable as exc:
@@ -48,27 +62,32 @@ if grants is not None:
         try:
             predictions = predict(model, grants)
         except ValueError as exc:
-            st.error(f"Could not score these grants: {exc}")
+            st.error(f"These grants couldn't be checked: {exc}")
             st.stop()
+    st.session_state["model_ready"] = True
+    predictions["verdict"] = [verdict(row, model.threshold) for _, row in predictions.iterrows()]
+    predictions["why"] = [why(row, details) for (_, row), details
+                          in zip(predictions.iterrows(), grants["core_requirements"])]
     st.space("medium")
 
     if mode == "Paste grant":
         result = predictions.iloc[0]
-        st.subheader(result_text(result))
-        st.caption(f"Model score {result['p_match']:.2f} · match at {model.threshold:.2f} or above")
-        if result.get("requirement_check") == "fail":
-            st.caption(f"Stated requirement not met: {result['requirement_evidence']}")
+        with st.container(border=True):
+            st.caption(result["program"])
+            st.subheader(result["verdict"])
+            st.caption(result["why"])
     else:
-        table = pd.DataFrame({
-            "Grant": predictions["program"],
-            "Result": [result_text(row) for _, row in predictions.iterrows()],
-            "Score": predictions["p_match"].map("{:.2f}".format),
-        })
-        st.table(table, hide_index=True, border="horizontal", alt="Grant results")
-        st.caption(f"Model score from the saved match classifier · match at "
-                   f"{model.threshold:.2f} or above"
-                   + (" unless a stated requirement rules it out"
-                      if getattr(model, "requirement_filter", False) else ""))
-        st.download_button("Download CSV", results_csv(predictions, model.threshold),
-                           file_name="hidden_test_outputs.csv", mime="text/csv",
-                           type="tertiary", icon=":material/download:")
+        if (grants["core_requirements"] == "").all():
+            st.warning("No eligibility or description column was found, so these results "
+                       "may not be reliable.")
+        matches = int(predictions["match"].sum())
+        with st.container(horizontal=True, vertical_alignment="center"):
+            st.markdown(f"**{matches} of {len(predictions)}** grants match")
+            st.download_button("Download CSV", results_csv(predictions, model.threshold),
+                               file_name="ardook_grant_results.csv", mime="text/csv",
+                               type="tertiary", icon=":material/download:")
+        table = pd.DataFrame({"#": predictions["grant_id"].astype(str),
+                              "Grant": predictions["program"],
+                              "Result": predictions["verdict"].map(MARKS),
+                              "Why": predictions["why"]})
+        st.table(table, hide_index=True, border="horizontal", alt="Grant results for Ardook Data")

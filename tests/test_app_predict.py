@@ -164,16 +164,17 @@ class StreamlitApp(unittest.TestCase):
         text = "Women-led AI startups in the U.S. building technology for social impact."
         app = self.run_app(text)
         self.assertFalse(app.exception)
-        score = predict(load_model(), grant_from_text(text)).iloc[0]
-        self.assertEqual(app.subheader[0].value, "Match" if score.match else "Not a match")
-        self.assertIn(f"Model score {score.p_match:.2f}", app.caption[0].value)
+        model = load_model()
+        score = predict(model, grant_from_text(text)).iloc[0]
+        self.assertEqual(app.subheader[0].value, app_predict.verdict(score, model.threshold))
+        self.assertIn(app_predict.why(score), [c.value for c in app.caption])
 
     def test_missing_model_shows_error_without_training(self):
         def unavailable():
             raise ModelUnavailable("Saved model not found at x. Restore it.")
         with mock.patch.object(app_predict, "load_model", unavailable), \
                 mock.patch.object(TwoStageClassifier, "fit", no_training):
-            app = self.run_app("Any grant text")
+            app = self.run_app("Any grant text that is long enough to be checked by the model")
         self.assertFalse(app.exception)
         self.assertIn("Saved model not found", app.error[0].value)
         self.assertEqual(len(app.subheader), 0)

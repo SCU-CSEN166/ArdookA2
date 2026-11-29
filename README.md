@@ -216,23 +216,6 @@ The script uses CPU, performs no model downloads, and refuses to overwrite an ex
 | Jason Wu | I trained a grant-matching classifier on clean synthetic data and real Ardook grants. I compared models and tested it on synthetic, real, and hidden test cases. | Worked: it found 4 of 5 real held-out matches with 2 false positives, and got 8 of 10 hidden test cases correct. | [Training script](src/train_match_classifier.py), [saved report](results/ardook_match_v1/report.json), [hidden-test metrics](results/ardook_match_v1/hidden_test/metrics.csv) | Conduct more evaluation and possible hyperparameter tuning. |
 | Seerat Kakar | Added a pairing table feature to the PyTorch model, which crosses each applicant fact (entity type, region, woman-led) with each grant requirement, so the model can learn which combinations make an applicant ineligible. I also generated extra training pairs worded like the real tracker, added Armenia as a region, saved the trained model, and added a LoRA stage to the PyTorch model, which improved validation macro-F1 slightly, from 0.872 to 0.880. | Worked. Result: hidden test F1 0.83 (precision 0.71, recall 1.00) vs the final labels, up from 0.57 for the earlier PyTorch model. | `src/train_pytorch.py`, `src/augment_pairs.py`, `src/train_pairing.py`, `src/pytorch_classifier.py`, `app.py`; commit `f548bc4` | Try replacing the regex matching of grant requirements with the DeepSeek extractor so the pairing table works on new wording, and maybe add more requirement types (startup stage, sector). |
 
-**Running the frontend** (`streamlit run app.py`): the app works offline, so the BGE encoder it uses has to be on your computer first. pip doesn't download it. Run this once while you're online (about 1.2 GB), then start the app:
-  ```
-  python -c "from sentence_transformers import SentenceTransformer as S; S('BAAI/bge-large-en-v1.5')"
-  ```
-  If you skip this, the app shows an error saying it can't connect to huggingface.co.
-
-# How to run the app
-`cd ~/ArdookA2`
-`git fetch origin`
-`git worktree add --detach /tmp/ardook-frontend origin/main`
-`cd /tmp/ardook-frontend`
-
-`source ~/ArdookA2/.venv/bin/activate`
-`pip install -r requirements.txt`
- 
-`HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 python -m streamlit run app.py`
-
 ---
 
 ## Week 9 — Responsible AI, Peer Testing, and Final Delivery
@@ -268,7 +251,7 @@ The script uses CPU, performs no model downloads, and refuses to overwrite an ex
 
 | Member | Final implementation / evaluation / documentation contribution | Result (worked / partly / failed) | Evidence | Reflection / remaining work |
 | ------ | -------------------------------------------------------------- | --------------------------------- | -------- | --------------------------- |
-| [Name] | [Specific work]                                                | [Status]                          | [Link]   | [Reflection]                |
+| Michael Tiburcio | Made the frontend easier to read. It now says who it is matching for (Ardook Data) and shows "Strong match", "Possible match" or "Not a match" with a short reason instead of raw scores. I also added the requirements and a simple "How to run" section to the README so anyone can install and run it | Worked: same results as before, just easier to read |  | Keep testing and finish our presentation |
 | Jason Wu | Audited the hidden-test labels and earlier comparisons, tuned the match classifier (v2) under a pre-written protocol, added a requirement filter, and switched the CLI and frontend to v2 | Worked: real-dev macro-F1 0.774 → 0.825, hidden 9 of 10 | [Protocol](results/ardook_match_v2_protocol.md), [report](results/ardook_match_v2/report.json), [tuning script](src/tune_match_classifier.py) | None |
 
 ### Final submission checklist
@@ -283,3 +266,138 @@ The script uses CPU, performs no model downloads, and refuses to overwrite an ex
 - [ ] Every team member's contributions are documented for every week
 
 **Final commit / release:** [Commit hash or tag]
+
+---
+
+## Setup and Reproducibility
+
+### Requirements
+
+- **Python 3.12.** Newer versions like 3.14 don't work with the pinned pandas 2.2.3.
+- **Libraries** are in `requirements.txt`: pandas, openpyxl, numpy, sentence-transformers, transformers, torch, scikit-learn, chromadb, peft, streamlit and pytest (for the tests).
+- **Models** (public on Hugging Face, no token needed):
+  - `BAAI/bge-large-en-v1.5` (about 1.2 GB) is the encoder for the match classifier, which the frontend and `src.predict_match` use.
+  - `sentence-transformers/all-MiniLM-L6-v2` (about 90 MB) is used by the recommendation pipeline (`make recommend`, `make synthetic`).
+- **Compute:** a normal laptop CPU is enough for everything below. Only the optional LoRA fit judge (`RANKER=lora`) and DeepSeek extraction need a CUDA GPU, such as SCU's WAVE cluster.
+- **Data** (all in the repo):
+  - `Ardook_data.xlsx`: the 37 real grants Ardook gave us
+  - `Ardook_hidden_test_grants.xlsx`: the 10 Week 8 hidden-test grants
+  - `data/*.db`: our fake (synthetic) data, clean and messy
+  - `week8_hidden_test/final/`: the hidden-test labels, outputs and metrics
+
+### Installation
+
+```
+git clone https://github.com/SCU-CSEN166/ArdookA2.git
+cd ArdookA2
+python3.12 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+Then download the two models once while you're online. The app runs offline and won't download them itself.
+
+```
+python -c "from sentence_transformers import SentenceTransformer as S; S('BAAI/bge-large-en-v1.5'); S('sentence-transformers/all-MiniLM-L6-v2')"
+```
+
+### Run the system
+
+**Frontend:**
+
+```
+streamlit run app.py
+```
+
+This opens the app at http://localhost:8501. Choose one:
+
+- **Upload table:** a `.csv`, `.tsv` or `.xlsx` file with one grant per row. It needs a grant name column (like "Program" or "Grant Name") or a requirements column (like "Core Requirements", "Eligibility" or "Description"). Other columns are optional, and missing ones are left blank. The "Sample file" button under the upload box downloads a file you can try.
+- **Paste grant:** paste the description of one grant (at least 8 words, ideally including who can apply), then press "Check grant".
+
+Each grant gets **Strong match**, **Possible match** or **Not a match** for Ardook, with a short reason. A grant is a match when the model's score is 0.15 or above, and a strong match at 0.5 or above. The reasons come from the model's scores, not from checking the rules, so always read who can apply before applying. Tables stay in the file's order with the grant's ID in the "#" column. "Download CSV" saves `ardook_grant_results.csv`, which keeps the `grant_id,label,reason` columns the TA's scorer reads.
+
+**Command line** (same model and cutoff as the app):
+
+```
+# Ardook against the 37 grants in Ardook_data.xlsx
+python -m src.predict_match --ardook
+
+# Ardook against the hidden-test grants, saved to a file
+python -m src.predict_match --ardook --grants Ardook_hidden_test_grants.xlsx --output hidden_predictions.csv
+
+# Any organization against any grants file
+python -m src.predict_match --description "A U.S. nonprofit that runs coding classes for girls" \
+    --attributes '{"entity_type": "nonprofit", "region": "US"}' --grants Ardook_data.xlsx
+```
+
+**Recommendation pipeline** (top 5 grants with eligibility checks and quotes from the source):
+
+```
+make recommend DESCRIPTION="Ardook is an early-stage, woman-led U.S. startup building AI, physical-AI and data products with a social-impact mission."
+```
+
+### Run evaluation
+
+```
+# Unit tests (58 tests, about 20 seconds)
+pytest -q
+
+# Week 8 hidden test: scores the saved outputs against the TA's labels
+python -m src.score_hidden_test week8_hidden_test/final/expected_labels.csv \
+    "Pipeline + rules=week8_hidden_test/final/pipeline_rules/hidden_test_outputs.csv" \
+    "PyTorch MLP=week8_hidden_test/final/pytorch/hidden_test_outputs.csv"
+
+# Ranking quality on the fake data (Precision@5 and Recall@5)
+make synthetic
+
+# Safety checks: wrong eligibility, made-up quotes, missing info flagged
+python -m src.evaluate_safety --dataset all --embedder keyword
+```
+
+The expected results:
+
+| Command | Result |
+| ------- | ------ |
+| `pytest -q` | 58 passed |
+| `src.score_hidden_test` | Pipeline + rules F1 0.909, PyTorch MLP F1 0.571 |
+| `make synthetic` | semantic model 53.9% Precision@5, keyword baseline 36.9% |
+| `src.evaluate_safety` | all checks pass |
+| `src.predict_match` on the hidden grants | 9 of 10 right (only AWS Activate is missed), same as `results/ardook_match_v2/hidden_test_predictions.csv` |
+
+**Retraining** (not needed to use the app). This rebuilds the match classifier and writes a new report. The script stops if the output folder already exists, so use a new name:
+
+```
+python -m src.tune_match_classifier --output results/ardook_match_v2_rerun
+```
+
+### Common problems
+
+- **"can't connect to huggingface.co"** in the app: the BGE model isn't downloaded. Run the download command from Installation once while you're online.
+- **pandas fails to install or crashes:** check that `python --version` says 3.12.
+- **`ModuleNotFoundError: No module named 'src'`:** run commands from the `ArdookA2` folder, with `python -m src.<name>` and not `python src/<name>.py`.
+
+### Repository structure
+
+```
+ArdookA2/
+├── README.md
+├── app.py                        # frontend (Streamlit)
+├── requirements.txt
+├── Makefile                      # make recommend / tracker / synthetic
+├── Ardook_data.xlsx              # 37 real grants from Ardook
+├── Ardook_hidden_test_grants.xlsx
+├── src/
+│   ├── predict_match.py          # score grants with the saved match classifier
+│   ├── match_classifier.py, train_match_classifier.py, tune_match_classifier.py
+│   ├── app_predict.py, grant_parser.py   # frontend model loading and file reading
+│   ├── pipeline.py, recommend.py, vector_store.py, stores.py, lexical.py
+│   ├── eligibility_filter.py, real_eligibility.py
+│   ├── evaluate_relevance.py, evaluate_safety.py, run_hidden_test.py, score_hidden_test.py
+│   └── train_pytorch.py, train_pairing.py, compare_models.py, ...   # other experiments
+├── data/                         # fake data (clean and messy) and human review pairs
+├── results/                      # saved models, reports and metrics
+│   └── ardook_match_v2/          # the model the app uses
+├── week8_hidden_test/final/      # hidden-test labels, outputs and metrics
+├── notebooks/                    # DeepSeek / LoRA experiments (GPU)
+└── tests/
+```

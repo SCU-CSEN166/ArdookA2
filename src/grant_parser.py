@@ -27,10 +27,16 @@ def _key(header) -> str:
 
 def read_table(data: bytes, filename: str) -> pd.DataFrame:
     suffix = Path(filename).suffix.lower()
+    if suffix not in (".xlsx", ".xlsm", ".xls", ".csv", ".tsv", ".txt", ""):
+        raise ValueError(f"{suffix} files aren't supported. Upload a .csv, .tsv or .xlsx file.")
+    if not data.strip():
+        raise ValueError("This file is empty.")
     if suffix in (".xlsx", ".xlsm", ".xls"):
-        return pd.read_excel(io.BytesIO(data), sheet_name=0, dtype=str, keep_default_na=False)
-    if suffix not in (".csv", ".tsv", ".txt", ""):
-        raise ValueError(f"Unsupported file type {suffix!r}; upload a .csv, .tsv or .xlsx file")
+        try:
+            return pd.read_excel(io.BytesIO(data), sheet_name=0, dtype=str, keep_default_na=False)
+        except Exception as error:
+            raise ValueError("This Excel file couldn't be opened. Re-save it as .xlsx or .csv "
+                             "and try again.") from error
     for encoding in ("utf-8-sig", "cp1252", "latin-1"):
         try:
             text = data.decode(encoding)
@@ -41,7 +47,11 @@ def read_table(data: bytes, filename: str) -> pd.DataFrame:
         delimiter = csv.Sniffer().sniff(text[:4096], delimiters=",;\t|").delimiter
     except csv.Error:
         delimiter = "\t" if suffix == ".tsv" else ","
-    return pd.read_csv(io.StringIO(text), sep=delimiter, dtype=str, keep_default_na=False)
+    try:
+        return pd.read_csv(io.StringIO(text), sep=delimiter, dtype=str, keep_default_na=False)
+    except Exception as error:
+        raise ValueError("This file couldn't be read as a table. Check that it has a header "
+                         "row and one grant per row.") from error
 
 
 def normalize_grants(raw: pd.DataFrame) -> pd.DataFrame:
@@ -56,7 +66,8 @@ def normalize_grants(raw: pd.DataFrame) -> pd.DataFrame:
                 mapping[field] = column
                 break
     if "program" not in mapping and "core_requirements" not in mapping:
-        raise ValueError("Could not find a grant name or requirements column. Found columns: "
+        raise ValueError("No grant name or eligibility column found. Add a column like "
+                         "\"Program\" or \"Core Requirements\". This file has: "
                          + ", ".join(map(str, raw.columns)))
 
     grants = pd.DataFrame({field: raw[mapping[field]] if field in mapping else ""
@@ -66,7 +77,7 @@ def normalize_grants(raw: pd.DataFrame) -> pd.DataFrame:
                          .str.replace(r"\s+", " ", regex=True).str.strip())
     grants = grants[(grants[list(FIELDS[1:])] != "").any(axis=1)].reset_index(drop=True)
     if grants.empty:
-        raise ValueError("The file has no non-empty grant rows")
+        raise ValueError("This file has headers but no grant rows.")
 
     numbers = pd.Series(range(1, len(grants) + 1), dtype=str)
     grants["grant_id"] = grants["grant_id"].where(grants["grant_id"] != "", numbers)

@@ -46,6 +46,38 @@ def predict(model: MatchClassifier, grants: pd.DataFrame) -> pd.DataFrame:
     return result
 
 
+STRONG_MATCH = 0.5
+
+
+def verdict(row: pd.Series, threshold: float) -> str:
+    if row.get("requirement_check") == "fail" or row["p_match"] < threshold:
+        return "Not a match"
+    return "Strong match" if row["p_match"] >= max(STRONG_MATCH, threshold) else "Possible match"
+
+
+def _shorten(text: str, limit: int = 80) -> str:
+    text = " ".join(str(text).split())
+    return text if len(text) <= limit else text[:limit - 1].rstrip() + "…"
+
+
+def why(row: pd.Series, details: str | None = None) -> str:
+    if details is not None and not details.strip():
+        return "Not enough detail to judge"
+    if row.get("requirement_check") == "fail":
+        return f"Requirement not met: {_shorten(row.get('requirement_evidence', ''))}"
+    focus = row.get("p_shared_focus")
+    eligible = row.get("p_no_requirement_conflict")
+    if row["match"]:
+        if eligible is not None and eligible < 0.7:
+            return "Fits the focus, check who can apply"
+        return "Looks like a fit, check who can apply"
+    if focus is not None and focus < 0.5:
+        return "Looks outside Ardook's focus"
+    if eligible is not None and eligible < 0.5:
+        return "Eligibility unclear, check who can apply"
+    return "Weak overall fit"
+
+
 def reason(row: pd.Series, threshold: float) -> str:
     """Why a row got its result: the model score first, then any failed stated requirement."""
     text = f"Model score {row['p_match']:.4f} {'>=' if row['p_match'] >= threshold else '<'} threshold {threshold}"
