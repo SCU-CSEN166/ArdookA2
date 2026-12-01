@@ -83,6 +83,40 @@ class SavedModelInFrontend(unittest.TestCase):
         self.assertEqual(result.p_match.iloc[0], expected.p_match.iloc[0])
         self.assertEqual(result.predicted.iloc[0], expected.predicted.iloc[0])
 
+    def test_pasted_labelled_listing_splits_into_table_fields(self):
+        text = ("Cisco Global Problem Solver Challenge 2027\n"
+                "Type: Prize / competition\n"
+                "Amount / Benefit: USD 1,000,000 prize pool\n"
+                "Deadline: 2026-12-30\n"
+                "Current Status (as last reported): Open\n"
+                "Core Requirements: Early-stage startups using technology for social good\n"
+                "Official Source: https://example.org/cisco")
+        grant = grant_from_text(text).iloc[0]
+        self.assertEqual(grant.program, "Cisco Global Problem Solver Challenge 2027")
+        self.assertEqual(grant.type, "Prize / competition")
+        self.assertEqual(grant.amount_benefit, "USD 1,000,000 prize pool")
+        self.assertEqual(grant.core_requirements, "Early-stage startups using technology for social good")
+        self.assertEqual(grant.official_source, "https://example.org/cisco")
+        self.assertNotIn("2026-12-30", " ".join(grant.astype(str)))  # deadline and status are dropped
+
+    def test_pasted_labelled_listing_scores_like_the_table_row(self):
+        row = self.table.iloc[0]  # Grant ID 1, the Cisco challenge
+        text = "\n".join([row["Program"], f"Type: {row['Type']}",
+                          f"Amount / Benefit: {row['Amount / Benefit']}",
+                          f"Deadline: {row['Deadline']}",
+                          f"Current Status (as last reported): {row['Current Status (as last reported)']}",
+                          f"Core Requirements: {row['Core Requirements']}",
+                          f"Official Source: {row['Official Source']}"])
+        pasted = predict(self.model, grant_from_text(text)).p_match.iloc[0]
+        uploaded = self.upload(HIDDEN.read_bytes(), HIDDEN.name).p_match.iloc[0]
+        self.assertAlmostEqual(pasted, uploaded, places=6)
+
+    def test_plain_pasted_text_is_unchanged(self):
+        text = "Women-led startups. Note: apply early; first come first served."
+        grant = grant_from_text(text).iloc[0]
+        self.assertEqual(grant.core_requirements, text)
+        self.assertEqual(grant.program, text[:60] + "...")
+
     def test_stored_threshold_not_argmax(self):
         result = self.upload(HIDDEN.read_bytes(), HIDDEN.name)
         self.assertEqual(list(result.match), list(result.p_match >= THRESHOLD))

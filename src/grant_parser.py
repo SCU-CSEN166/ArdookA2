@@ -13,10 +13,10 @@ ALIASES = {
                 "opportunity", "opportunity name"],
     "type": ["type", "program type", "grant type", "category", "kind"],
     "amount_benefit": ["amount / benefit", "amount", "benefit", "award", "funding",
-                       "award amount", "prize"],
+                       "award amount", "prize", "prize and benefits"],
     "core_requirements": ["core requirements", "requirements", "eligibility",
                           "eligibility criteria", "criteria", "description", "details",
-                          "summary", "about"],
+                          "summary", "about", "who can apply", "who is eligible"],
     "official_source": ["official source", "source", "url", "link", "website"],
 }
 
@@ -90,10 +90,41 @@ def parse_grant_file(data: bytes, filename: str) -> pd.DataFrame:
     return normalize_grants(read_table(data, filename))
 
 
+LABELLED_LINE = re.compile(r"^\s*([A-Za-z][A-Za-z /&()'-]{1,40}?)\s*:\s*(.+)$")
+FIELD_BY_LABEL = {_key(name): field for field, names in ALIASES.items() for name in names}
+# Dates and status are not eligibility; left in the text they dilute the topic match.
+IGNORED_LABELS = {_key(label) for label in ("deadline", "closing date", "status", "current status",
+                                            "current status (as last reported)", "organisation",
+                                            "organization")}
+
+
+def _clean(text: str) -> str:
+    return re.sub(r"\s+", " ", text).strip()
+
+
 def grant_from_text(text: str, name: str = "") -> pd.DataFrame:
-    text = re.sub(r"\s+", " ", text).strip()
-    if not text:
+    """One grant from pasted text; "Label: value" lines go to the same fields a table row would."""
+    if not _clean(text):
         raise ValueError("Grant description is empty")
-    name = name.strip() or (text[:60] + ("..." if len(text) > 60 else ""))
-    return pd.DataFrame([{"grant_id": "1", "program": name, "type": "", "amount_benefit": "",
-                          "core_requirements": text, "official_source": ""}])
+    fields = {field: [] for field in FIELDS}
+    other = []
+    for line in text.splitlines():
+        labelled = LABELLED_LINE.match(line)
+        label = _key(labelled[1]) if labelled else None
+        if label in FIELD_BY_LABEL:
+            fields[FIELD_BY_LABEL[label]].append(labelled[2])
+        elif label not in IGNORED_LABELS and line.strip():
+            other.append(line)
+    if not any(fields[field] for field in FIELDS[1:]):  # plain text: the whole paste is the grant
+        collapsed = _clean(text)
+        return pd.DataFrame([{"grant_id": "1",
+                              "program": name.strip() or collapsed[:60] + ("..." if len(collapsed) > 60 else ""),
+                              "type": "", "amount_benefit": "", "core_requirements": collapsed,
+                              "official_source": ""}])
+    if not fields["program"] and not name.strip() and other:
+        fields["program"].append(other.pop(0))  # a title line with no label
+    row = {field: _clean(" ".join(values)) for field, values in fields.items()}
+    row["program"] = name.strip() or row["program"] or "Grant 1"
+    row["core_requirements"] = _clean(" ".join(fields["core_requirements"] + other))
+    row["grant_id"] = "1"
+    return pd.DataFrame([row])
