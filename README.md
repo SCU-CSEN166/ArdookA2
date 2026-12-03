@@ -257,14 +257,14 @@ The script uses CPU, performs no model downloads, and refuses to overwrite an ex
 
 ### Final submission checklist
 
-- [ ] Code and final system/prototype are in the repository
-- [ ] Setup and run instructions are complete and tested
-- [ ] Data sources, model versions, and dependencies are documented
-- [ ] Evaluation results are reported and compared with the baseline
-- [ ] Important failures and limitations are explained
-- [ ] Hidden-test and peer-feedback findings are addressed
-- [ ] Responsible AI considerations and human oversight are discussed
-- [ ] Every team member's contributions are documented for every week
+- [ ✓ ] Code and final system/prototype are in the repository
+- [ ✓ ] Setup and run instructions are complete and tested
+- [ ✓ ] Data sources, model versions, and dependencies are documented
+- [ ✓ ] Evaluation results are reported and compared with the baseline
+- [✓  ] Important failures and limitations are explained
+- [ ✓ ] Hidden-test and peer-feedback findings are addressed
+- [ ✓ ] Responsible AI considerations and human oversight are discussed
+- [ ✓ ] Every team member's contributions are documented for every week
 
 **Final commit / release:** [Commit hash or tag]
 
