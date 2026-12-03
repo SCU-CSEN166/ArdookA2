@@ -224,11 +224,14 @@ The script uses CPU, performs no model downloads, and refuses to overwrite an ex
 
 ### Peer testing
 
-- **Team evaluated:** Ardook3
-- **One thing that worked well:** The CPU-only test worked after we installed the 2 Hugging Face models and we were able to get the expected results..
-- **One meaningful failure:** We tried testing it on our own data but because it was different structure then what their code expects, it was not able to run.
-- **One actionable recommendation:** Making it more reproducible and able to handle unique inputs would make their model stronger.
-- **Feedback received from another team:** We need better documentation like how to run and install everything in one section like "How to run" at the end. Otherwise, it's good and model performance is strong.
+- Team evaluated: ArdookA3
+- One thing that worked well: The CPU test worked after we installed the 2 Hugging Face models, and we got the same results they reported. MiniLM scored 0.828 for NDCG@5 and 1.00 for Precision@5, which was much better than BGE. All 17 of their tests also passed.
+- One meaningful failure: We tried testing it on our own data, but our file was set up differently from what their code expects, so it was not able to run. Even after renaming only two columns, it stopped and said the Program and Core Requirements columns were missing.
+- One actionable recommendation: Making it more reproducible and able to handle unique inputs would make their model stronger. For example, they could list the columns the data needs in the README and let users use their own column names.
+- Feedback received from another team: We need better documentation, like putting how to install and run everything in one "How to run" section at the end. Otherwise, it's good and model performance is strong.
+
+- <img width="1390" height="370" alt="peer_test_worked" src="https://github.com/user-attachments/assets/e0a4c72c-7b0d-4ebd-a577-b7f19755c288" />
+
 
 ### Responsible AI assessment
 
