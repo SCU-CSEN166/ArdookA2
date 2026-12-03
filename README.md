@@ -31,14 +31,14 @@
 
 ### 3. Proposed data
 
-| Dataset/source     | Link or access instructions                                                                                 | Purpose    | Size / languages                   | Privacy or usage considerations                           |
-| ------------------ | ----------------------------------------------------------------------------------------------------------- | ---------- | ---------------------------------- | --------------------------------------------------------- |
-| [Ardook Data]      | [URL](https://docs.google.com/spreadsheets/d/1o_9ft5_eBtUpgBe9rj8TeUIXbJkzKGT7QQRXFxfDqdA/edit?gid=0#gid=0) | [Training] | [reference labels for evaluation]  | [Original data that was given]                            |
-| [Ardook Mock Data] | [found in our data folder]                                                                                  | [Training] | [mock data for training + testing] | [Created mock data using the original data we were given] |
-| [Ardook Messy Mock Data] | [found in our data folder]                                                                            | [Training] | [more mock data, but messy (blanks, typos, duplicates, vague requirements)] | [Created mock data using the original data we were given] |
+| Dataset/source | Link or access instructions | Purpose | Size / languages | Privacy or usage considerations |
+| -------------- | --------------------------- | ------- | ---------------- | ------------------------------- |
+| Ardook Data | [Google Sheet](https://docs.google.com/spreadsheets/d/1o_9ft5_eBtUpgBe9rj8TeUIXbJkzKGT7QQRXFxfDqdA/edit?gid=0#gid=0); copy in `Ardook_data.xlsx` | Training and reference labels for evaluation | 37 grants; English | Original data provided by Ardook |
+| Ardook Mock Data | `data/ardook_extra_synthetic_data.db` | Training and testing | 150 grants, 200 profiles, 30,000 grant-profile pairs; English | Mock data we created from the original data |
+| Ardook Messy Mock Data | `data/ardook_messy_synthetic_data.db` | Training and testing on messy input (blanks, typos, duplicates, vague requirements) | 135 grants, 200 profiles, 27,000 grant-profile pairs; English | Mock data we created from the original data |
 
-- **Data preparation:** [Cleaneed + deduplication]
-- **Data limitations:** [We had limited data, so we decided to create a mock version of the original data we were given to increase the number of test cases we can train our solution with]
+- **Data preparation:** We cleaned the data and removed duplicate listings.
+- **Data limitations:** We had limited real data, so we created mock versions of the original data to increase the number of cases we can train and test our solution with. Results on mock data may not carry over to real grants.
 
 ### 4. Proposed evaluation
 
