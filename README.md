@@ -38,7 +38,7 @@
 | Ardook Messy Mock Data | `data/ardook_messy_synthetic_data.db` | Training and testing on messy input (blanks, typos, duplicates, vague requirements) | 135 grants, 200 profiles, 27,000 grant-profile pairs; English | Mock data we created from the original data |
 
 - **Data preparation:** We cleaned the data and removed duplicate listings.
-- **Data limitations:** We had limited real data, so we created mock versions of the original data to increase the number of cases we can train and test our solution with. Results on mock data may not carry over to real grants.
+- **Data limitations:** We had limited real data, so we created mock versions of the original data to increase the number of cases we can train and test our solution with. But results on mock data may not carry over to real grants.
 
 ### 4. Proposed evaluation
 
