@@ -243,7 +243,7 @@ The script uses CPU, performs no model downloads, and refuses to overwrite an ex
 
 | Feedback / issue | Change made | Worked? (Yes / Partly / No) | Evidence         | Remaining limitation |
 | ---------------- | ----------- | --------------------------- | ---------------- | -------------------- |
-| [Issue]          | [Change]    | [Status]                    | [Link or metric] | [Limitation]         |
+| Pasting a full grant listing into "Paste grant" scored it much lower than the spreadsheet upload (Cisco 0.06 vs 0.91) | Changed `grant_from_text` so "Label: value" lines go into the same fields as a table row, and deadline/status lines are dropped; added 3 tests | Yes | Correct on full pasted listings 7 → 9 of 10; scores match the spreadsheet upload on all 10 hidden grants (commit 406da9a, [tests](tests/test_app_predict.py)) | Pasted text still needs "Label:" lines to be split; AWS Activate still missed |
 | Match classifier missed AWS Activate and Women Who Tech on the hidden test | Retuned the classifier's regularization and real-data weight on the same splits, chosen by a protocol written first; the CLI and frontend now use v2 (threshold 0.15) | Yes | Real-dev macro-F1 0.774 → 0.825; real held-out 0.649 → 0.750; hidden 8 → 9 of 10 ([report](results/ardook_match_v2/report.json)) | Hidden rows were already seen; synthetic test macro-F1 fell 0.873 → 0.848; AWS Activate still missed |
 | No explicit check of stated requirements against applicant facts | Added a requirement filter (`src/eligibility_filter.py`); opt-in with `--requirement-filter` | Partly | Better on synthetic validation, but it rejects Women TechEU under the U.S. profile, so it is off by default | Needs Ardook's confirmed entity type, revenue and location |
 
