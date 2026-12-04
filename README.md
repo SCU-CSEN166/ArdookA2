@@ -269,7 +269,7 @@ The script uses CPU, performs no model downloads, and refuses to overwrite an ex
 - [ ✓ ] Responsible AI considerations and human oversight are discussed
 - [ ✓ ] Every team member's contributions are documented for every week
 
-**Final commit / release:** [Commit hash or tag]
+**Final commit / release:** f31d492
 
 ---
 
